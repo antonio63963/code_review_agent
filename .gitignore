@@ -43,3 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Игнорим генеративные файлы
+linux/flutter/generated_plugin*
+macos/Flutter/GeneratedPlugin*
+windows/flutter/generated_plugin*

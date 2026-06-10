@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat with Drag & Drop</title>
+    <!-- Подключаем Tailwind CSS для стилей -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Иконки Lucide для красоты -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans h-screen flex justify-center items-center">
+
+    <!-- Основной контейнер чата -->
+    <div id="drop-zone" class="relative w-full max-w-4xl h-[85vh] bg-zinc-900 border border-zinc-800 rounded-2xl flex flex-col overflow-hidden transition-all duration-200">
+        
+        <!-- Оверлей для Drag and Drop (появляется при перетаскивании файла) -->
+        <div id="drop-overlay" class="absolute inset-0 bg-zinc-950/80 backdrop-blur-sm border-2 border-dashed border-blue-500 rounded-2xl flex flex-col justify-center items-center opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+            <div class="bg-blue-500/10 p-6 rounded-full text-blue-400 mb-4 animate-bounce">
+                <i data-lucide="upload-cloud" class="w-12 h-12"></i>
+            </div>
+            <p class="text-xl font-medium text-zinc-200">Бросьте файл сюда, чтобы прикрепить</p>
+            <p class="text-sm text-zinc-400 mt-1">Поддерживаются изображения, логи, PDF и код</p>
+        </div>
+
+        <!-- Шапка чата -->
+        <div class="p-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/50 backdrop-blur">
+            <div class="flex items-center gap-3">
+                <div class="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></div>
+                <div>
+                    <h1 class="font-semibold text-sm">Помощник разработчика</h1>
+                    <p class="text-xs text-zinc-400">GPT-4o • Готов к анализу файлов</p>
+                </div>
+            </div>
+            <button class="text-zinc-400 hover:text-zinc-200 transition">
+                <i data-lucide="settings" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Зона сообщений -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin">
+            <!-- Сообщение от AI -->
+            <div class="flex gap-4 max-w-2xl">
+                <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="bot" class="w-5 h-5 text-white"></i>
+                </div>
+                <div class="space-y-2">
+                    <div class="bg-zinc-800/50 border border-zinc-800/80 px-4 py-3 rounded-2xl rounded-tl-none text-sm leading-relaxed">
+                        Привет! Я твой AI-ассистент. Ты можешь общаться со мной текстом или просто **перетащить сюда любой файл** (код, логи, скриншоты), и я помогу тебе разобраться.
+                    </div>
+                    <span class="text-[10px] text-zinc-500 ml-1">Только что</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Нижняя панель ввода с поддержкой файлов -->
+        <div class="p-4 bg-zinc-900/80 border-t border-zinc-800">
+            <div class="max-w-3xl mx-auto bg-zinc-950 border border-zinc-800 rounded-xl focus-within:border-zinc-700 transition p-2">
+                
+                <!-- Плейсхолдер для прикрепленного файла (скрыт по умолчанию) -->
+                <div id="file-preview-container" class="hidden mb-2 p-2 bg-zinc-900 border border-zinc-800 rounded-lg flex items-center justify-between max-w-xs animate-fade-in">
+                    <div class="flex items-center gap-2 overflow-hidden">
+                        <div class="p-2 bg-zinc-800 rounded text-zinc-400 shrink-0">
+                            <i data-lucide="file-text" id="file-icon" class="w-4 h-4"></i>
+                        </div>
+                        <div class="truncate">
+                            <p id="file-name" class="text-xs font-medium text-zinc-200 truncate">filename.txt</p>
+                            <p id="file-size" class="text-[10px] text-zinc-500">12 KB</p>
+                        </div>
+                    </div>
+                    <button id="remove-file-btn" class="p-1 hover:bg-zinc-800 rounded text-zinc-400 hover:text-zinc-200 transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Текстовое поле ввода и кнопки -->
+                <div class="flex items-end gap-2">
+                    <!-- Скрытый инпут для выбора файла по клику на скрепку -->
+                    <input type="file" id="file-input" class="hidden">
+                    
+                    <button id="attach-btn" class="p-2 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 rounded-lg transition mb-1" title="Прикрепить файл">
+                        <i data-lucide="paperclip" class="w-5 h-5"></i>
+                    </button>
+                    
+                    <textarea id="chat-input" rows="1" placeholder="Задайте вопрос или перетащите файл..." class="flex-1 bg-transparent border-0 outline-none text-sm py-2 resize-none max-h-32 text-zinc-200 placeholder-zinc-500" style="height: 38px;"></textarea>
+                    
+                    <button class="p-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition mb-1 disabled:opacity-50 disabled:hover:bg-blue-600" id="send-btn" disabled>
+                        <i data-lucide="arrow-up" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+            <p class="text-center text-[10px] text-zinc-600 mt-2">Нажмите Enter для отправки, Shift+Enter для новой строки</p>
+        </div>
+
+    </div>
+
+    <!-- Логика работы интерфейса (Drag-and-Drop, превью) -->
+    <script>
+        // Инициализация иконок Lucide
+        lucide.createIcons();
+
+        const dropZone = document.getElementById('drop-zone');
+        const dropOverlay = document.getElementById('drop-overlay');
+        const fileInput = document.getElementById('file-input');
+        const attachBtn = document.getElementById('attach-btn');
+        const chatInput = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+        
+        const filePreviewContainer = document.getElementById('file-preview-container');
+        const fileNameEl = document.getElementById('file-name');
+        const fileSizeEl = document.getElementById('file-size');
+        const removeFileBtn = document.getElementById('remove-file-btn');
+
+        let attachedFile = null;
+
+        // --- Обработка Drag & Drop событий ---
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropOverlay.classList.remove('opacity-0', 'pointer-events-none');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.currentTarget === dropZone) {
+                    dropOverlay.classList.add('opacity-0', 'pointer-events-none');
+                }
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        // Клик по скрепке вызывает системный выбор файла
+        attachBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        // Функция обработки файла
+        function handleFile(file) {
+            attachedFile = file;
+            fileNameEl.textContent = file.name;
+            
+            // Форматируем размер файла
+            const sizeInKb = (file.size / 1024).toFixed(1);
+            fileSizeEl.textContent = sizeInKb > 1024 
+                ? `${(sizeInKb / 1024).toFixed(1)} MB` 
+                : `${sizeInKb} KB`;
+
+            // Показываем виджет превью
+            filePreviewContainer.classList.remove('hidden');
+            updateSendButtonState();
+        }
+
+        // Удаление прикрепленного файла
+        removeFileBtn.addEventListener('click', () => {
+            attachedFile = null;
+            fileInput.value = '';
+            filePreviewContainer.classList.add('hidden');
+            updateSendButtonState();
+        });
+
+        // Управление активностью кнопки отправки
+        function updateSendButtonState() {
+            if (chatInput.value.trim().length > 0 || attachedFile !== null) {
+                sendBtn.removeAttribute('disabled');
+            } else {
+                sendBtn.setAttribute('disabled', 'true');
+            }
+        }
+
+        chatInput.addEventListener('input', () => {
+            // Автовысота для textarea
+            chatInput.style.height = 'auto';
+            chatInput.style.height = (chatInput.scrollHeight) + 'px';
+            updateSendButtonState();
+        });
+    </script>
+</body>
+</html>
