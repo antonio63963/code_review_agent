@@ -2,18 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 
-/// Модель сообщения для локального общения с ИИ
-class ChatMessage {
-  final String role;
-  final String content;
-
-  const ChatMessage({required this.role, required this.content});
-
-  Map<String, dynamic> toJson() => {
-        'role': role,
-        'content': content,
-      };
-}
+import 'models/chat_message.dart';
+import 'models/file_review_report.dart';
 
 /// Сервис для работы с локальной Ollama API
 class OllamaAgentService {
@@ -26,56 +16,47 @@ class OllamaAgentService {
   });
 
   /// Выполняет первый последовательный проход анализа по списку файлов
-  Future<Map<String, String>> runFirstPassReview({
+  Future<void> runFirstPassReview({
     required List<File> files,
     required String systemPrompt,
     required void Function(String fileName, int currentIndex) onProgress,
+    required void Function(FileReviewReport report) onReport,
   }) async {
-    final Map<String, String> reports = {};
-
     for (int i = 0; i < files.length; i++) {
       final File file = files[i];
       final String fileName = file.path.split('/').last;
 
-      // Уведомляем UI через колбэк о начале обработки нового файла
+      // Уведомляем UI о начале прогресса по конкретному файлу
       onProgress(fileName, i + 1);
 
       try {
         final String codeContent = await file.readAsString();
-        
+
         final List<ChatMessage> messages = [
           ChatMessage(role: "system", content: systemPrompt),
           ChatMessage(
-            role: "user", 
-            content: "Проанализируй файл ${file.path}. Вот его исходный код:\n\n$codeContent",
+            role: "user",
+            content:
+                "Проанализируй файл ${file.path}. Вот его исходный код:\n\n$codeContent",
           ),
         ];
 
         // Отправляем запрос к локальной Ollama
         final String? responseContent = await _ollamaChat(messages);
 
-        if (responseContent != null) {
-          // Проверяем, не вернула ли модель JSON-команду вместо обычного текста
-          final Map<String, dynamic>? extracted = _extractJsonFromText(responseContent);
-          if (extracted != null && extracted["arguments"] != null) {
-            final Map<String, dynamic> args = extracted["arguments"] is String
-                ? jsonDecode(extracted["arguments"] as String) as Map<String, dynamic>
-                : Map<String, dynamic>.from(extracted["arguments"] as Map);
-            
-            reports[file.path] = args["content"] as String? ?? responseContent;
-            continue;
-          }
+        if (responseContent != null && responseContent.isNotEmpty) {
+          // Парсим отчет и мгновенно отправляем его наружу в Блок
+          onReport(FileReviewReport.fromJson(responseContent, file.path));
+        } else {
+          onReport(
+            FileReviewReport.failure("Модель вернула пустой ответ.", file.path),
+          );
         }
-
-        reports[file.path] = responseContent ?? "Модель вернула пустой ответ.";
-
       } catch (e) {
-        // Записываем ошибку в отчет конкретного файла, чтобы не ломать весь процесс
-        reports[file.path] = "⚠️ Не удалось проанализировать файл: $e";
+        // Если один файл сломался, отправляем отчет-ошибку, не прерывая общую очередь
+        onReport(FileReviewReport.failure("Критический сбой: $e", file.path));
       }
     }
-
-    return reports;
   }
 
   /// Отправляет POST-запрос к API Ollama
@@ -86,16 +67,21 @@ class OllamaAgentService {
       body: jsonEncode({
         "model": modelName,
         "messages": messages.map((m) => m.toJson()).toList(),
+        "format": "json",
         "stream": false,
       }),
     );
 
     if (response.statusCode != 200) {
-      throw Exception("Ollama API Error (${response.statusCode}): ${response.body}");
+      throw Exception(
+        "Ollama API Error (${response.statusCode}): ${response.body}",
+      );
     }
 
-    final Map<String, dynamic> data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    final Map<String, dynamic>? message = data["message"] as Map<String, dynamic>?;
+    final Map<String, dynamic> data =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final Map<String, dynamic>? message =
+        data["message"] as Map<String, dynamic>?;
     return message?["content"] as String?;
   }
 
@@ -108,7 +94,7 @@ class OllamaAgentService {
       r'`{3}json\s*([\s\S]*?)\s*`{3}',
       caseSensitive: false,
     );
-    
+
     final Match? match = markdownRegex.firstMatch(text);
     String potentialJson = '';
 

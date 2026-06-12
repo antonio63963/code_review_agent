@@ -1,5 +1,7 @@
-import 'package:code_review_agent/data/services/ollama_agent_service.dart';
+import 'package:code_review_agent/data/services/ollama_service/ollama_agent_service.dart';
 import 'package:code_review_agent/features/file_chat/bloc/file_chat_bloc.dart';
+import 'package:code_review_agent/features/get_files/bloc/get_files_bloc.dart';
+import 'package:code_review_agent/features/get_files/repositories/get_files_repository.dart';
 import 'package:code_review_agent/features/review_code/bloc/review_bloc.dart';
 import 'package:code_review_agent/features/review_code/repositories/review_repository.dart';
 import 'package:flutter/material.dart';
@@ -17,8 +19,12 @@ void main() {
       MultiBlocProvider(
         providers: [
           BlocProvider(
+            create: (context) => GetFilesBloc(
+              getFilesRepository: GetFilesRepository(),
+            ),
+          ),
+          BlocProvider(
             create: (context) => ReviewBloc(
-              reviewRepository: ReviewRepository(),
               ollamaAgentService: ollamaAgentService,
             ),
           ),

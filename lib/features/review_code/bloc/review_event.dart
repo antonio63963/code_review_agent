@@ -12,4 +12,7 @@ final class UserDropPathReview extends ReviewEvent {
   const UserDropPathReview({required this.path});
 }
 
-final class ScanModuleLevel extends ReviewEvent {}
+final class ScanModuleLevel extends ReviewEvent {
+  final List<File> filesToAnalyze;
+  const ScanModuleLevel({required this.filesToAnalyze});
+}

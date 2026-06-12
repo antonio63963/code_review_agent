@@ -1,12 +1,17 @@
+import 'dart:io';
+import 'package:code_review_agent/core/ui/widgets/left_files_sidebar/left_files_sidebar.dart';
+import 'package:code_review_agent/features/get_files/bloc/get_files_bloc.dart';
+import 'package:code_review_agent/features/review_code/bloc/review_bloc.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import 'package:cross_file/cross_file.dart';
+
 import 'package:code_review_agent/core/themes/my_colors.dart';
 import 'package:code_review_agent/core/ui/exports.dart';
 import 'package:code_review_agent/screens/widgets/input_panel.dart';
 import 'package:code_review_agent/screens/widgets/messages_list.dart';
-
-import 'package:flutter/material.dart';
-import 'package:desktop_drop/desktop_drop.dart';
-import 'package:lucide_icons/lucide_icons.dart';
-import 'package:cross_file/cross_file.dart'; // Идет вместе с desktop_drop
 
 class AiChatScreen extends StatefulWidget {
   const AiChatScreen({super.key});
@@ -18,13 +23,13 @@ class AiChatScreen extends StatefulWidget {
 class _AiChatScreenState extends State<AiChatScreen> {
   final TextEditingController _textController = TextEditingController();
   final List<Map<String, dynamic>> _messages = []; // Для теста
-  XFile? _attachedFile; // Сюда сохраняем перетащенный файл
-  bool _isDragging = false; // Флаг для подсветки экрана
+  XFile? _attachedFile; // Сюда сохраняем перетащенный файл/папку для отправки
+  bool _isDraggingFile = false; // Флаг для подсветки чата при перетаскивании
 
   void _onFileDropped(XFile file) {
     setState(() {
       _attachedFile = file;
-      print("FILE: ${file.path}");
+      print("ATTACHED PATH: ${file.path}");
     });
   }
 
@@ -34,59 +39,111 @@ class _AiChatScreenState extends State<AiChatScreen> {
     });
   }
 
+  /// Отправка сообщения или подтверждение подготовки папки
   void _sendMessage() {
     if (_textController.text.trim().isEmpty && _attachedFile == null) return;
 
+    // Если прикреплен файл или папка, и пользователь отправляет форму —
+    // мы инициализируем подготовку проекта в GetFilesBloc
+    if (_attachedFile != null) {
+      final path = _attachedFile!.path;
+      context.read<GetFilesBloc>().add(PrepareProject(path));
+
+      setState(() {
+        _messages.add({
+          'text': "📁 Направлен запрос на подготовку проекта по пути: $path",
+          'isSender': true,
+        });
+        _attachedFile = null;
+      });
+      return;
+    }
+
     setState(() {
-      // Добавляем сообщение в локальный стейт (просто для симуляции)
       _messages.add({
         'text': _textController.text,
-        'file': _attachedFile?.name,
         'isSender': true,
       });
       _textController.clear();
-      _attachedFile = null;
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final getFileBloc = context.read<GetFilesBloc>();
     return Scaffold(
       backgroundColor: MyColors.cardColor,
       body: DropTarget(
-        onDragEntered: (details) => setState(() => _isDragging = true),
-        onDragExited: (details) => setState(() => _isDragging = false),
+        onDragEntered: (details) =>
+            setState(() => _isDraggingFile = true),
+        onDragExited: (details) =>
+            setState(() => _isDraggingFile = false),
         onDragDone: (details) {
-          setState(() => _isDragging = false);
+          setState(() => _isDraggingFile = false);
           if (details.files.isNotEmpty) {
             _onFileDropped(details.files.first);
           }
         },
         child: Stack(
           children: [
-            // --- Основной интерфейс чата ---
             Column(
               children: [
                 AppHeader(
                   borderColor: MyColors.borderColor,
                 ),
-
+            
                 // Зона сообщений
                 Expanded(
-                  child: MessagesList(messages: _messages),
-                ),
-
-                // Нижняя панель ввода
-                InputPanel(
-                  attachedFile: _attachedFile,
-                  sendMessage: _sendMessage,
-                  removeFile: _removeFile,
+                  child: Row(
+                    children: [
+                      LeftFilesSidebar(
+                        onRunScan: (List<File> selectedFiles) {
+                          final selectedFiles =
+                              getFileBloc.state.selectedFiles;
+                          context.read<ReviewBloc>().add(
+                            ScanModuleLevel(
+                              filesToAnalyze: selectedFiles,
+                            ),
+                          );
+                          setState(() {
+                            _messages.add({
+                              'text':
+                                  "🤖 Запущен автоматический ИИ-анализ для ${selectedFiles.length} выбранных файлов...",
+                              'isSender': false,
+                            });
+                          });
+                        },
+                        sendSelectFileToInput: (path) {
+                          // Клик по файлу позволяет вставить путь в чат или подготовить к анализу
+                          _textController.text =
+                              "Проверь этот файл: $path";
+                        },
+                      ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: MessagesList(
+                                messages: _messages,
+                              ),
+                            ),
+                            // Нижняя панель ввода (Принимает файлы, имеет кнопку подтверждения)
+                            InputPanel(
+                              attachedFile: _attachedFile,
+                              sendMessage: _sendMessage,
+                              removeFile: _removeFile,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-
-            // --- Оверлей при перетаскивании (Blur + Текст) ---
-            if (_isDragging)
+            
+            // Оверлей при перетаскивании папки/файла в зону чата
+            if (_isDraggingFile)
               Positioned.fill(
                 child: Container(
                   color: Colors.black.withOpacity(0.85),
@@ -112,7 +169,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                         ),
                         const SizedBox(height: 16),
                         const Text(
-                          "Бросьте файл сюда, чтобы прикрепить",
+                          "Бросьте папку или файл сюда для отправки в чат",
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 20,
@@ -121,7 +178,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          "Поддерживаются изображения, логи и код",
+                          "После прикрепления нажмите кнопку отправки для анализа",
                           style: TextStyle(
                             color: Colors.grey,
                             fontSize: 14,
@@ -137,71 +194,4 @@ class _AiChatScreenState extends State<AiChatScreen> {
       ),
     );
   }
-
-  // Вджет Хедера
-  // Widget _buildHeader(Color borderColor) {
-  //   return Container(
-  //     padding: const EdgeInsets.all(16),
-  //     decoration: BoxDecoration(
-  //       border: Border(bottom: BorderSide(color: borderColor)),
-  //     ),
-  //     child: SafeArea(
-  //       bottom: false,
-  //       child: Row(
-  //         children: [
-  //           Container(
-  //             width: 10,
-  //             height: 10,
-  //             decoration: const BoxDecoration(
-  //               color: Colors.indigo,
-  //               shape: BoxShape.circle,
-  //             ),
-  //           ),
-  //           const SizedBox(width: 12),
-  //           Expanded(
-  //             child: Column(
-  //               crossAxisAlignment: CrossAxisAlignment.start,
-  //               children: const [
-  //                 Text(
-  //                   "Помощник разработчика",
-  //                   style: TextStyle(
-  //                     color: Colors.white,
-  //                     fontWeight: FontWeight.bold,
-  //                     fontSize: 14,
-  //                   ),
-  //                 ),
-  //                 Text(
-  //                   "Local Model • Готов к анализу файлов",
-  //                   style: TextStyle(color: Colors.grey, fontSize: 12),
-  //                 ),
-  //               ],
-  //             ),
-  //           ),
-  //           IconButton(
-  //             icon: const Icon(
-  //               LucideIcons.settings,
-  //               color: Colors.grey,
-  //               size: 20,
-  //             ),
-  //             onPressed: () {},
-  //           ),
-  //         ],
-  //       ),
-  //     ),
-  //   );
-  // }
-
-  // Список сообщений
-  // Widget _buildMessageList(Color cardColor, Color borderColor) {
-  //   return ;
-  // }
-
-  // Панель ввода данных
-  // Widget _buildInputPanel(
-  //   Color cardColor,
-  //   Color borderColor,
-  //   Color inputBgColor,
-  // ) {
-  //   return
-  // }
 }

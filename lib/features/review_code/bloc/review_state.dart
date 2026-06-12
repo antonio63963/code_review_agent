@@ -2,67 +2,55 @@ part of 'review_bloc.dart';
 
 enum ReviewStatus {
   initial,
-  readyProject,
-  loadingModules,
-  modulesSuccess,
-  ollamaInprocess,
-  loadingCross,
-  fullSuccess,
+  ollamaInprocess, // Процесс генерации отчетов в Ollama
+  modulesSuccess, // Отчеты по всем выбранным модулям готовы
   failure,
 }
 
-@immutable
 class ReviewState extends Equatable {
   final ReviewStatus status;
-  // Передаем файлы в стейт, чтобы UI мог построить дерево
-  final List<File> scannedFiles;
+  final List<FileReviewReport> moduleReports;
+  final Failure? failure;
+
+  // Индикаторы прогресса для UI
   final String currentFileName;
   final int currentFileIndex;
-  final Map<String, String> moduleReports;
-  final String crossModuleReport;
-  final Failure? failure;
+  final int totalFiles;
 
   const ReviewState({
     this.status = ReviewStatus.initial,
-    this.scannedFiles = const [], // По умолчанию пусто
+    this.moduleReports = const[],
+    this.failure,
     this.currentFileName = '',
     this.currentFileIndex = 0,
-    this.moduleReports = const {},
-    this.crossModuleReport = '',
-    this.failure,
+    this.totalFiles = 0,
   });
-
-  int get totalFiles => scannedFiles.length;
 
   ReviewState copyWith({
     ReviewStatus? status,
-    List<File>? scannedFiles,
+    List<FileReviewReport>? moduleReports,
+    Failure? failure,
     String? currentFileName,
     int? currentFileIndex,
     int? totalFiles,
-    Map<String, String>? moduleReports,
-    String? crossModuleReport,
-    Failure? failure,
   }) {
     return ReviewState(
       status: status ?? this.status,
-      scannedFiles: scannedFiles ?? this.scannedFiles,
+      moduleReports: moduleReports ?? this.moduleReports,
+      failure: failure,
       currentFileName: currentFileName ?? this.currentFileName,
       currentFileIndex: currentFileIndex ?? this.currentFileIndex,
-      moduleReports: moduleReports ?? this.moduleReports,
-      crossModuleReport: crossModuleReport ?? this.crossModuleReport,
-      failure: failure,
+      totalFiles: totalFiles ?? this.totalFiles,
     );
   }
 
   @override
   List<Object?> get props => [
     status,
-    scannedFiles, // Не забываем добавить в props для Equatable
+    moduleReports,
+    failure,
     currentFileName,
     currentFileIndex,
-    moduleReports,
-    crossModuleReport,
-    failure,
+    totalFiles,
   ];
 }
