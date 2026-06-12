@@ -1,22 +1,35 @@
-import 'package:code_review_agent/screens/ai_chat_screen.dart';
+import 'package:code_review_agent/data/services/ollama_agent_service.dart';
+import 'package:code_review_agent/features/file_chat/bloc/file_chat_bloc.dart';
+import 'package:code_review_agent/features/review_code/bloc/review_bloc.dart';
+import 'package:code_review_agent/features/review_code/repositories/review_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'my_app.dart';
 
 void main() {
-  runApp(const MyApp());
-}
+  try {
+    WidgetsFlutterBinding.ensureInitialized();
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+    final ollamaAgentService = OllamaAgentService();
 
-  // This widget is the root of your application.
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+    runApp(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (context) => ReviewBloc(
+              reviewRepository: ReviewRepository(),
+              ollamaAgentService: ollamaAgentService,
+            ),
+          ),
+          BlocProvider(
+            create: (context) => FileChatBloc(),
+          ),
+        ],
+        child: const MyApp(),
       ),
-      home: AiChatScreen(),
     );
+  } catch (e) {
+    print('EERRORO: $e');
   }
 }
