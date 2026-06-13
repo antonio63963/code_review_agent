@@ -61,7 +61,7 @@ class ReviewBloc extends Bloc<ReviewEvent, ReviewState> {
             ...state.moduleReports,
             newReport,
           ];
-          print('RESULT:::: $newReport');
+          print('RESULT:::: ${newReport.toString()}');
           // Делаем emit промежуточного состояния, UI тут же перерисуется!
           emit(
             state.copyWith(

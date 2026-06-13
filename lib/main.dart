@@ -1,4 +1,5 @@
 import 'package:code_review_agent/data/services/ollama_service/ollama_agent_service.dart';
+import 'package:code_review_agent/features/chat_content/bloc/chat_content_bloc.dart';
 import 'package:code_review_agent/features/file_chat/bloc/file_chat_bloc.dart';
 import 'package:code_review_agent/features/get_files/bloc/get_files_bloc.dart';
 import 'package:code_review_agent/features/get_files/repositories/get_files_repository.dart';
@@ -18,6 +19,9 @@ void main() {
     runApp(
       MultiBlocProvider(
         providers: [
+          BlocProvider(
+            create: (context) => ChatContentBloc(),
+          ),
           BlocProvider(
             create: (context) => GetFilesBloc(
               getFilesRepository: GetFilesRepository(),

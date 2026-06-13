@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:code_review_agent/data/services/ollama_service/schemas/review_report_schema.dart';
 import 'package:http/http.dart' as http;
 
 import 'models/chat_message.dart';
@@ -67,7 +68,7 @@ class OllamaAgentService {
       body: jsonEncode({
         "model": modelName,
         "messages": messages.map((m) => m.toJson()).toList(),
-        "format": "json",
+        "format": OllamaReportSchemas.review,
         "stream": false,
       }),
     );
@@ -86,48 +87,48 @@ class OllamaAgentService {
   }
 
   /// Безопасный парсер для извлечения JSON из текста ответа
-  Map<String, dynamic>? _extractJsonFromText(String? text) {
-    if (text == null || text.isEmpty) return null;
+  // Map<String, dynamic>? _extractJsonFromText(String? text) {
+  //   if (text == null || text.isEmpty) return null;
 
-    // 🔥 ИСПРАВЛЕНО: Безопасный паттерн для поиска ```json ... ``` блоков без конфликтов рендеринга
-    final RegExp markdownRegex = RegExp(
-      r'`{3}json\s*([\s\S]*?)\s*`{3}',
-      caseSensitive: false,
-    );
+  //   // 🔥 ИСПРАВЛЕНО: Безопасный паттерн для поиска ```json ... ``` блоков без конфликтов рендеринга
+  //   final RegExp markdownRegex = RegExp(
+  //     r'`{3}json\s*([\s\S]*?)\s*`{3}',
+  //     caseSensitive: false,
+  //   );
 
-    final Match? match = markdownRegex.firstMatch(text);
-    String potentialJson = '';
+  //   final Match? match = markdownRegex.firstMatch(text);
+  //   String potentialJson = '';
 
-    if (match != null && match.group(1) != null) {
-      potentialJson = match.group(1)!.trim();
-    } else {
-      // Фолбек: ищем границы по фигурным скобкам {}
-      final int firstBrace = text.indexOf("{");
-      final int lastBrace = text.lastIndexOf("}");
-      if (firstBrace != -1 && lastBrace != -1 && lastBrace > firstBrace) {
-        potentialJson = text.substring(firstBrace, lastBrace + 1).trim();
-      }
-    }
+  //   if (match != null && match.group(1) != null) {
+  //     potentialJson = match.group(1)!.trim();
+  //   } else {
+  //     // Фолбек: ищем границы по фигурным скобкам {}
+  //     final int firstBrace = text.indexOf("{");
+  //     final int lastBrace = text.lastIndexOf("}");
+  //     if (firstBrace != -1 && lastBrace != -1 && lastBrace > firstBrace) {
+  //       potentialJson = text.substring(firstBrace, lastBrace + 1).trim();
+  //     }
+  //   }
 
-    if (potentialJson.isEmpty) return null;
+  //   if (potentialJson.isEmpty) return null;
 
-    try {
-      // Пробуем прямой парсинг валидного JSON
-      return jsonDecode(potentialJson) as Map<String, dynamic>;
-    } catch (_) {
-      try {
-        // Фолбек авто-закрытия кавычек и скобок при обрыве генерации Ollama
-        String fixedJson = potentialJson;
-        if (!fixedJson.endsWith('}')) {
-          if (!fixedJson.endsWith('"') && fixedJson.contains('"')) {
-            fixedJson += '"';
-          }
-          fixedJson += '}}';
-        }
-        return jsonDecode(fixedJson) as Map<String, dynamic>;
-      } catch (_) {
-        return null;
-      }
-    }
-  }
+  //   try {
+  //     // Пробуем прямой парсинг валидного JSON
+  //     return jsonDecode(potentialJson) as Map<String, dynamic>;
+  //   } catch (_) {
+  //     try {
+  //       // Фолбек авто-закрытия кавычек и скобок при обрыве генерации Ollama
+  //       String fixedJson = potentialJson;
+  //       if (!fixedJson.endsWith('}')) {
+  //         if (!fixedJson.endsWith('"') && fixedJson.contains('"')) {
+  //           fixedJson += '"';
+  //         }
+  //         fixedJson += '}}';
+  //       }
+  //       return jsonDecode(fixedJson) as Map<String, dynamic>;
+  //     } catch (_) {
+  //       return null;
+  //     }
+  //   }
+  // }
 }

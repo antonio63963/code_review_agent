@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:code_review_agent/core/ui/widgets/left_files_sidebar/left_files_sidebar.dart';
+import 'package:code_review_agent/core/ui/widgets/right_sidebar_reports/right_sidebar_reports.dart';
+import 'package:code_review_agent/features/chat_content/bloc/chat_content_bloc.dart';
 import 'package:code_review_agent/features/get_files/bloc/get_files_bloc.dart';
 import 'package:code_review_agent/features/review_code/bloc/review_bloc.dart';
 import 'package:flutter/material.dart';
@@ -71,13 +73,18 @@ class _AiChatScreenState extends State<AiChatScreen> {
   @override
   Widget build(BuildContext context) {
     final getFileBloc = context.read<GetFilesBloc>();
+    // final selectedReport = context.select(
+    //   (ReviewBloc bloc) => bloc.state.moduleReports,
+    // );
+    final reportDetail = context.select(
+      (ChatContentBloc bloc) => bloc.state.reportDetail,
+    );
+    print("REPORT: $reportDetail");
     return Scaffold(
       backgroundColor: MyColors.cardColor,
       body: DropTarget(
-        onDragEntered: (details) =>
-            setState(() => _isDraggingFile = true),
-        onDragExited: (details) =>
-            setState(() => _isDraggingFile = false),
+        onDragEntered: (details) => setState(() => _isDraggingFile = true),
+        onDragExited: (details) => setState(() => _isDraggingFile = false),
         onDragDone: (details) {
           setState(() => _isDraggingFile = false);
           if (details.files.isNotEmpty) {
@@ -91,15 +98,14 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 AppHeader(
                   borderColor: MyColors.borderColor,
                 ),
-            
+
                 // Зона сообщений
                 Expanded(
                   child: Row(
                     children: [
                       LeftFilesSidebar(
                         onRunScan: (List<File> selectedFiles) {
-                          final selectedFiles =
-                              getFileBloc.state.selectedFiles;
+                          final selectedFiles = getFileBloc.state.selectedFiles;
                           context.read<ReviewBloc>().add(
                             ScanModuleLevel(
                               filesToAnalyze: selectedFiles,
@@ -115,17 +121,23 @@ class _AiChatScreenState extends State<AiChatScreen> {
                         },
                         sendSelectFileToInput: (path) {
                           // Клик по файлу позволяет вставить путь в чат или подготовить к анализу
-                          _textController.text =
-                              "Проверь этот файл: $path";
+                          _textController.text = "Проверь этот файл: $path";
                         },
                       ),
                       Expanded(
                         child: Column(
                           children: [
                             Expanded(
-                              child: MessagesList(
-                                messages: _messages,
-                              ),
+                              child: reportDetail != null
+                                  ? Text(
+                                      reportDetail,
+                                      style: TextStyle(
+                                        color: MyColors.white,
+                                      ),
+                                    )
+                                  : MessagesList(
+                                      messages: _messages,
+                                    ),
                             ),
                             // Нижняя панель ввода (Принимает файлы, имеет кнопку подтверждения)
                             InputPanel(
@@ -136,12 +148,13 @@ class _AiChatScreenState extends State<AiChatScreen> {
                           ],
                         ),
                       ),
+                      RightSidebarReports(),
                     ],
                   ),
                 ),
               ],
             ),
-            
+
             // Оверлей при перетаскивании папки/файла в зону чата
             if (_isDraggingFile)
               Positioned.fill(

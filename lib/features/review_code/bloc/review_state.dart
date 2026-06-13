@@ -4,7 +4,9 @@ enum ReviewStatus {
   initial,
   ollamaInprocess, // Процесс генерации отчетов в Ollama
   modulesSuccess, // Отчеты по всем выбранным модулям готовы
-  failure,
+  failure;
+
+  bool get isOllamaInprocess => this == ReviewStatus.ollamaInprocess;
 }
 
 class ReviewState extends Equatable {
@@ -19,7 +21,7 @@ class ReviewState extends Equatable {
 
   const ReviewState({
     this.status = ReviewStatus.initial,
-    this.moduleReports = const[],
+    this.moduleReports = const [],
     this.failure,
     this.currentFileName = '',
     this.currentFileIndex = 0,
