@@ -1,12 +1,16 @@
 import 'dart:convert';
+import 'package:path/path.dart' as p;
 
-class FileReviewReport {
+import 'package:code_review_agent/features/file_chat/models/chat_file_message.dart';
+
+class FileReviewReport extends ChatFileMessage {
   final String fileName; // Полный путь к файлу (например, 'lib/main.dart')
   final String basic;
   final List<String> problems;
   final String decision;
   final bool isSuccess;
   final String? errorMessage;
+  final int totalDurationSec;
 
   const FileReviewReport({
     required this.fileName,
@@ -15,13 +19,18 @@ class FileReviewReport {
     required this.decision,
     this.isSuccess = true,
     this.errorMessage,
-  });
+    required this.totalDurationSec,
+  }) : super(text: '', role: ChatFileRole.assistant);
 
   /// Геттер для получения только имени файла без папок (например, 'main.dart')
-  String get shortName => fileName.split('/').last;
+  String get shortName => p.basename(fileName);
 
   /// Создает пустой/дефолтный отчет в случае критической ошибки
-  factory FileReviewReport.failure(String message, String fileName) {
+  factory FileReviewReport.failure(
+    String message,
+    String fileName,
+    int totalDurationSec,
+  ) {
     return FileReviewReport(
       fileName: fileName,
       basic: "Ошибка при анализе файла",
@@ -29,13 +38,18 @@ class FileReviewReport {
       decision: "",
       isSuccess: false,
       errorMessage: message,
+      totalDurationSec: totalDurationSec,
     );
   }
 
   /// Безопасная десериализация JSON-ответа от Ollama
   /// Ультра-адаптивная десериализация JSON-ответа от Ollama.
   /// Умеет парсить как плоские структуры, так и любые варианты вложенности от локальных моделей.
-  factory FileReviewReport.fromJson(String rawJson, String fileName) {
+  factory FileReviewReport.fromJson(
+    String rawJson,
+    String fileName,
+    int totalDurationSec,
+  ) {
     try {
       final Map<String, dynamic> parsed =
           jsonDecode(rawJson) as Map<String, dynamic>;
@@ -131,6 +145,7 @@ class FileReviewReport {
         problems: parsedProblems,
         decision: parsedDecision,
         isSuccess: true,
+        totalDurationSec: totalDurationSec,
       );
     } catch (e) {
       // Экстренный фолбек при критической ошибке парсинга
@@ -142,54 +157,55 @@ class FileReviewReport {
         decision: "",
         isSuccess: false,
         errorMessage: e.toString(),
+        totalDurationSec: totalDurationSec,
       );
     }
   }
 
-  static Map<String, dynamic>? _extractJsonFromText(String? text) {
-    if (text == null || text.isEmpty) return null;
+  // static Map<String, dynamic>? _extractJsonFromText(String? text) {
+  //   if (text == null || text.isEmpty) return null;
 
-    // 🔥 ИСПРАВЛЕНО: Безопасный паттерн для поиска ```json ... ``` блоков без конфликтов рендеринга
-    final RegExp markdownRegex = RegExp(
-      r'`{3}json\s*([\s\S]*?)\s*`{3}',
-      caseSensitive: false,
-    );
+  //   // 🔥 ИСПРАВЛЕНО: Безопасный паттерн для поиска ```json ... ``` блоков без конфликтов рендеринга
+  //   final RegExp markdownRegex = RegExp(
+  //     r'`{3}json\s*([\s\S]*?)\s*`{3}',
+  //     caseSensitive: false,
+  //   );
 
-    final Match? match = markdownRegex.firstMatch(text);
-    String potentialJson = '';
+  //   final Match? match = markdownRegex.firstMatch(text);
+  //   String potentialJson = '';
 
-    if (match != null && match.group(1) != null) {
-      potentialJson = match.group(1)!.trim();
-    } else {
-      // Фолбек: ищем границы по фигурным скобкам {}
-      final int firstBrace = text.indexOf("{");
-      final int lastBrace = text.lastIndexOf("}");
-      if (firstBrace != -1 && lastBrace != -1 && lastBrace > firstBrace) {
-        potentialJson = text.substring(firstBrace, lastBrace + 1).trim();
-      }
-    }
+  //   if (match != null && match.group(1) != null) {
+  //     potentialJson = match.group(1)!.trim();
+  //   } else {
+  //     // Фолбек: ищем границы по фигурным скобкам {}
+  //     final int firstBrace = text.indexOf("{");
+  //     final int lastBrace = text.lastIndexOf("}");
+  //     if (firstBrace != -1 && lastBrace != -1 && lastBrace > firstBrace) {
+  //       potentialJson = text.substring(firstBrace, lastBrace + 1).trim();
+  //     }
+  //   }
 
-    if (potentialJson.isEmpty) return null;
+  //   if (potentialJson.isEmpty) return null;
 
-    try {
-      // Пробуем прямой парсинг валидного JSON
-      return jsonDecode(potentialJson) as Map<String, dynamic>;
-    } catch (_) {
-      try {
-        // Фолбек авто-закрытия кавычек и скобок при обрыве генерации Ollama
-        String fixedJson = potentialJson;
-        if (!fixedJson.endsWith('}')) {
-          if (!fixedJson.endsWith('"') && fixedJson.contains('"')) {
-            fixedJson += '"';
-          }
-          fixedJson += '}}';
-        }
-        return jsonDecode(fixedJson) as Map<String, dynamic>;
-      } catch (_) {
-        return null;
-      }
-    }
-  }
+  //   try {
+  //     // Пробуем прямой парсинг валидного JSON
+  //     return jsonDecode(potentialJson) as Map<String, dynamic>;
+  //   } catch (_) {
+  //     try {
+  //       // Фолбек авто-закрытия кавычек и скобок при обрыве генерации Ollama
+  //       String fixedJson = potentialJson;
+  //       if (!fixedJson.endsWith('}')) {
+  //         if (!fixedJson.endsWith('"') && fixedJson.contains('"')) {
+  //           fixedJson += '"';
+  //         }
+  //         fixedJson += '}}';
+  //       }
+  //       return jsonDecode(fixedJson) as Map<String, dynamic>;
+  //     } catch (_) {
+  //       return null;
+  //     }
+  //   }
+  // }
 
   /// Сериализация отчета (полезно для локального хранения истории в JSON/базе)
   Map<String, dynamic> toJson() => {

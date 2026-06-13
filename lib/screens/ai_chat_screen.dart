@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'package:code_review_agent/core/ui/widgets/left_files_sidebar/left_files_sidebar.dart';
 import 'package:code_review_agent/core/ui/widgets/right_sidebar_reports/right_sidebar_reports.dart';
-import 'package:code_review_agent/features/chat_content/bloc/chat_content_bloc.dart';
+import 'package:code_review_agent/features/file_chat/bloc/file_chat_bloc.dart';
+import 'package:code_review_agent/features/file_chat/models/chat_file_message.dart';
 import 'package:code_review_agent/features/get_files/bloc/get_files_bloc.dart';
 import 'package:code_review_agent/features/review_code/bloc/review_bloc.dart';
+import 'package:code_review_agent/screens/widgets/chat_content_views.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:desktop_drop/desktop_drop.dart';
@@ -13,7 +15,6 @@ import 'package:cross_file/cross_file.dart';
 import 'package:code_review_agent/core/themes/my_colors.dart';
 import 'package:code_review_agent/core/ui/exports.dart';
 import 'package:code_review_agent/screens/widgets/input_panel.dart';
-import 'package:code_review_agent/screens/widgets/messages_list.dart';
 
 class AiChatScreen extends StatefulWidget {
   const AiChatScreen({super.key});
@@ -42,7 +43,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
   }
 
   /// Отправка сообщения или подтверждение подготовки папки
-  void _sendMessage() {
+  void _sendMessage(BuildContext context) {
     if (_textController.text.trim().isEmpty && _attachedFile == null) return;
 
     // Если прикреплен файл или папка, и пользователь отправляет форму —
@@ -52,10 +53,18 @@ class _AiChatScreenState extends State<AiChatScreen> {
       context.read<GetFilesBloc>().add(PrepareProject(path));
 
       setState(() {
-        _messages.add({
-          'text': "📁 Направлен запрос на подготовку проекта по пути: $path",
-          'isSender': true,
-        });
+        // _messages.add({
+        //   'text': "📁 Направлен запрос на подготовку проекта по пути: $path",
+        //   'isSender': true,
+        // });
+        context.read<FileChatBloc>().add(
+          AddTextMessageToHistory(
+            ChatFileMessage(
+              role: ChatFileRole.assistant,
+              text: "📁 Направлен запрос на подготовку проекта по пути: $path",
+            ),
+          ),
+        );
         _attachedFile = null;
       });
       return;
@@ -73,13 +82,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
   @override
   Widget build(BuildContext context) {
     final getFileBloc = context.read<GetFilesBloc>();
-    // final selectedReport = context.select(
-    //   (ReviewBloc bloc) => bloc.state.moduleReports,
-    // );
-    final reportDetail = context.select(
-      (ChatContentBloc bloc) => bloc.state.reportDetail,
+
+    final reportMessages = context.select(
+      (FileChatBloc bloc) => bloc.state.activeMessages,
     );
-    print("REPORT: $reportDetail");
+    print("REPORT: $reportMessages");
     return Scaffold(
       backgroundColor: MyColors.cardColor,
       body: DropTarget(
@@ -127,22 +134,15 @@ class _AiChatScreenState extends State<AiChatScreen> {
                       Expanded(
                         child: Column(
                           children: [
-                            Expanded(
-                              child: reportDetail != null
-                                  ? Text(
-                                      reportDetail,
-                                      style: TextStyle(
-                                        color: MyColors.white,
-                                      ),
-                                    )
-                                  : MessagesList(
-                                      messages: _messages,
-                                    ),
+                            ChatContentViews(
+                              startMessages: [],
+                              fileChatMessages: reportMessages,
                             ),
                             // Нижняя панель ввода (Принимает файлы, имеет кнопку подтверждения)
                             InputPanel(
+                              textController: _textController,
                               attachedFile: _attachedFile,
-                              sendMessage: _sendMessage,
+                              sendMessage: () => _sendMessage(context),
                               removeFile: _removeFile,
                             ),
                           ],

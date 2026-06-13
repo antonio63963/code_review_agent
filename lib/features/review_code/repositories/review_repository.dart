@@ -3,16 +3,30 @@ import 'dart:io';
 import 'package:code_review_agent/core/alerts_and_modals/models/failure.dart';
 import 'package:code_review_agent/core/alerts_and_modals/models/result.dart';
 import 'package:code_review_agent/data/services/fs_service.dart';
+import 'package:code_review_agent/features/file_chat/bloc/file_chat_bloc.dart';
+import 'package:code_review_agent/features/file_chat/models/chat_file_message.dart';
 import 'package:path/path.dart' as p;
 
 class ReviewRepository {
+  final FileChatBloc _fileChatBloc;
+  const ReviewRepository({required FileChatBloc fileChatBloc})
+    : _fileChatBloc = fileChatBloc;
+
   Future<Result<List<File>>> handleDropedPath(String droppedPath) async {
     final PathType type = FsService.checkUserDropPathType(droppedPath);
 
     switch (type) {
       case PathType.file:
         print("🎯 Это одиночный файл. Добавляем в очередь.");
-        // final String ext = '.${droppedPath.split('.').last}';
+        
+        _fileChatBloc.add(AddTextMessageToHistory(
+            ChatFileMessage(
+              role: ChatFileRole.assistant,
+              text: "🎯 Это одиночный файл. Добавляем в очередь.",
+            ),
+          ),
+        );
+
         final String ext = p.extension(droppedPath);
         if (allowedExtensions.contains(ext)) {
           return Result.success([File(droppedPath)]);
@@ -23,6 +37,15 @@ class ReviewRepository {
 
       case PathType.directory:
         print("📁 Это папка. Запускаем рекурсивное сканирование.");
+
+         _fileChatBloc.add(AddTextMessageToHistory(
+            ChatFileMessage(
+              role: ChatFileRole.assistant,
+              text: "📁 Это папка. Запускаем рекурсивное сканирование.",
+            ),
+          ),
+        );
+        
         try {
           final List<File> files = [];
           final Stream<FileSystemEntity> entities = Directory(

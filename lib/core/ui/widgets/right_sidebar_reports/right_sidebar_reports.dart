@@ -1,7 +1,7 @@
 import 'package:code_review_agent/core/themes/my_colors.dart';
 import 'package:code_review_agent/core/themes/my_styles.dart';
 import 'package:code_review_agent/core/ui/widgets/right_sidebar_reports/widgets/report_details.dart';
-import 'package:code_review_agent/features/chat_content/bloc/chat_content_bloc.dart';
+import 'package:code_review_agent/features/file_chat/bloc/file_chat_bloc.dart';
 import 'package:code_review_agent/features/review_code/bloc/review_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,8 +12,8 @@ class RightSidebarReports extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chatContentBloc = context.read<ChatContentBloc>();
     final reviewStatus = context.select((ReviewBloc bloc) => bloc.state.status);
+    final fileChatBloc = context.read<FileChatBloc>();
 
     return BlocConsumer<ReviewBloc, ReviewState>(
       listener: (context, state) {
@@ -21,21 +21,25 @@ class RightSidebarReports extends StatelessWidget {
       },
       builder: (context, state) {
         final reports = state.moduleReports;
-        return Column(
-          children: [
-            reviewStatus.isOllamaInprocess
-                ? LinearProgressIndicator(
-                    minHeight: 3,
-                  )
-                : SizedBox(height: 3),
-            Container(
-              padding: EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-              width: 300,
-              child: reports.isEmpty
-                  ? Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
+        return Container(
+          padding: EdgeInsets.symmetric(
+            // vertical: 24,
+            horizontal: 16,
+          ),
+          width: 300,
+          child: Column(
+            children: [
+              reviewStatus.isOllamaInprocess
+                  ? LinearProgressIndicator(
+                      minHeight: 3,
+                      backgroundColor: MyColors.cardColor,
+                    )
+                  : SizedBox(height: 3),
+              SizedBox(height: 24),
+              reports.isEmpty
+                  ? Expanded(
+                      child: Center(
+                        child: Container(
                           width: 200,
                           height: 200,
                           alignment: Alignment.center,
@@ -58,73 +62,122 @@ class RightSidebarReports extends StatelessWidget {
                             ],
                           ),
                         ),
-                      ],
+                      ),
                     )
-                  : ListView.separated(
-                      itemBuilder: (_, idx) {
-                        final report = reports[idx];
-                        return Container(
-                          clipBehavior: Clip.antiAlias,
-                          width: double.infinity,
-                          decoration: MyStyles.containerBorder,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
+                  : Expanded(
+                      child: ListView.separated(
+                        itemBuilder: (_, idx) {
+                          final report = reports[idx];
+                          return Material(
+                            clipBehavior: Clip.antiAlias,
+                            borderRadius: MyStyles.borderRadiusS,
+                            child: InkWell(
+                              onTap: () {
+                                fileChatBloc.add(
+                                  SelectRoomEvent(report.fileName),
+                                );
+                              },
+                              child: Ink(
                                 padding: const EdgeInsets.all(8.0),
-                                child: Text(
-                                  report.fileName,
-                                  style: TextStyle(
-                                    color: MyColors.grey,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 1,
-                                  textDirection: TextDirection.rtl,
+                                width: double.infinity,
+                                decoration: MyStyles.containerBorder,
+                                child: Column(
+                                  spacing: 12,
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      spacing: 8,
+                                      children: [
+                                        Icon(
+                                          LucideIcons.file,
+                                          size: 24,
+                                          color: Colors.blueAccent,
+                                        ),
+                                        Text(
+                                          report.shortName,
+                                          style: TextStyle(
+                                            fontSize: 18,
+                                            color: MyColors.white,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Text(
+                                      report.fileName,
+                                      style: TextStyle(
+                                        color: MyColors.grey,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                      textDirection: TextDirection.rtl,
+                                    ),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          LucideIcons.timerOff,
+                                          size: 16,
+                                          color: MyColors.grey,
+                                        ),
+                                        Text(
+                                          '${report.totalDurationSec.toString()} сек.',
+                                          style: TextStyle(
+                                            color: MyColors.grey,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+
+                                    // ReportDetails(
+                                    //   onTap: () {
+                                    //     chatContentBloc.add(
+                                    //       SetChatContent(
+                                    //         reportDetail: report.basic,
+                                    //       ),
+                                    //     );
+                                    //   },
+                                    //   text: 'header',
+                                    // ),
+                                    // ReportDetails(
+                                    //   onTap: () {
+                                    //     chatContentBloc.add(
+                                    //       SetChatContent(
+                                    //         reportDetail: report.problems
+                                    //             .toString(),
+                                    //       ),
+                                    //     );
+                                    //   },
+                                    //   text: 'Problems',
+                                    // ),
+                                    // ReportDetails(
+                                    //   onTap: () {
+                                    //     chatContentBloc.add(
+                                    //       SetChatContent(
+                                    //         reportDetail: report.decision,
+                                    //       ),
+                                    //     );
+                                    //   },
+                                    //   text: 'Dessision',
+                                    // ),
+                                  ],
                                 ),
                               ),
-                              ReportDetails(
-                                onTap: () {
-                                  chatContentBloc.add(
-                                    SetChatContent(reportDetail: report.basic),
-                                  );
-                                },
-                                text: 'header',
-                              ),
-                              ReportDetails(
-                                onTap: () {
-                                  chatContentBloc.add(
-                                    SetChatContent(
-                                      reportDetail: report.problems.toString(),
-                                    ),
-                                  );
-                                },
-                                text: 'Problems',
-                              ),
-                              ReportDetails(
-                                onTap: () {
-                                  chatContentBloc.add(
-                                    SetChatContent(
-                                      reportDetail: report.decision,
-                                    ),
-                                  );
-                                },
-                                text: 'Dessision',
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                      separatorBuilder: (_, idx) {
-                        // if (idx % 2 == 0) {
-                        //   return SizedBox(height: 16);
-                        // }
-                        return SizedBox(height: 16);
-                      },
-                      itemCount: reports.length,
+                            ),
+                          );
+                        },
+                        separatorBuilder: (_, idx) {
+                          // if (idx % 2 == 0) {
+                          //   return SizedBox(height: 16);
+                          // }
+                          return SizedBox(height: 16);
+                        },
+                        itemCount: reports.length,
+                      ),
                     ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );

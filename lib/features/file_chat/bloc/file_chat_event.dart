@@ -7,10 +7,17 @@ sealed class FileChatEvent extends Equatable {
   List<Object> get props => [];
 }
 
-// Вызывается через BlocListener, когда ReviewBloc закончил первый проход
-final class InitializeChatsEvent extends FileChatEvent {
-  final Map<String, String> initialReports;
-  const InitializeChatsEvent(this.initialReports);
+// Вызывается когда ReviewBloc закончил первый проход и имеет 1 файл завершенным
+final class AddReportToHistory extends FileChatEvent {
+  final FileReviewReport report;
+  const AddReportToHistory(this.report);
+}
+
+
+
+final class AddTextMessageToHistory extends FileChatEvent {
+  final ChatFileMessage message;
+  const AddTextMessageToHistory(this.message);
 }
 
 // Юзер кликнул на файл в дереве папок
@@ -18,6 +25,8 @@ final class SelectRoomEvent extends FileChatEvent {
   final String roomKey;
   const SelectRoomEvent(this.roomKey);
 }
+
+
 
 // Юзер отправил вопрос в текстовое поле снизу
 final class SendQuestionEvent extends FileChatEvent {

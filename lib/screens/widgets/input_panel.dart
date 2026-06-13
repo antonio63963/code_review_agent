@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:code_review_agent/core/themes/my_colors.dart';
 import 'package:code_review_agent/screens/widgets/file_preview.dart';
 import 'package:code_review_agent/screens/widgets/input.dart';
@@ -11,12 +9,14 @@ class InputPanel extends StatelessWidget {
   final XFile? attachedFile;
   final Function() sendMessage;
   final Function() removeFile;
+  final TextEditingController textController;
 
   const InputPanel({
     super.key,
     required this.attachedFile,
     required this.sendMessage,
     required this.removeFile,
+    required this.textController,
   });
 
   @override
@@ -58,7 +58,10 @@ class InputPanel extends StatelessWidget {
                       // Тут можно прикрутить file_picker для клика по скрепке
                     },
                   ),
-                  Input(value: ''),
+                  Input(
+                    value: '',
+                    textController: textController,
+                  ),
                   const SizedBox(width: 8),
                   IconButton(
                     icon: const Icon(LucideIcons.arrowUp, color: Colors.white),

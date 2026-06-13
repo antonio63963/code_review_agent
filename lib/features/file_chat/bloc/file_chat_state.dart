@@ -1,9 +1,10 @@
 part of 'file_chat_bloc.dart';
 
-@immutable
+// @immutable
 class FileChatState extends Equatable {
+  static const defaultRoom = 'start';
   // Уникальный ключ — полный путь к файлу (или константа '__ARCHITECTURE__')
-  final Map<String, List<ChatMessage>> rooms;
+  final Map<String, List<ChatFileMessage>> rooms;
 
   // Путь к файлу, который сейчас открыт на экране
   final String selectedRoomKey;
@@ -14,17 +15,26 @@ class FileChatState extends Equatable {
   final Failure? failure;
 
   const FileChatState({
-    this.rooms = const {},
-    this.selectedRoomKey = '',
+    this.rooms = const {
+      defaultRoom: [
+        ChatFileMessage(
+          role: ChatFileRole.assistant,
+          text:
+              "Привет! Я твой AI-ассистент. Ты можешь перетащить сюда любой файл с кодом и я помогу тебе разобраться.",
+        ),
+      ],
+    },
+    this.selectedRoomKey = defaultRoom,
     this.isGenerating = false,
     this.failure,
   });
 
   // Вспомогательный геттер, чтобы UI мог легко получить сообщения активного чата
-  List<ChatMessage> get activeMessages => rooms[selectedRoomKey] ?? const [];
+  List<ChatFileMessage> get activeMessages =>
+      rooms[selectedRoomKey] ?? const [];
 
   FileChatState copyWith({
-    Map<String, List<ChatMessage>>? rooms,
+    Map<String, List<ChatFileMessage>>? rooms,
     String? selectedRoomKey,
     bool? isGenerating,
     Failure? failure,

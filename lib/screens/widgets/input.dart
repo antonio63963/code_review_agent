@@ -2,35 +2,29 @@ import 'package:flutter/material.dart';
 
 class Input extends StatefulWidget {
   final String? value;
-  const Input({super.key, required this.value});
+  final TextEditingController textController;
+  const Input({
+    super.key,
+    required this.value,
+    required this.textController,
+  });
 
   @override
   State<Input> createState() => _InputState();
 }
 
 class _InputState extends State<Input> {
-  final _textController = TextEditingController();
-
-  @override
-  void didUpdateWidget(covariant Input oldWidget) {
-    if (oldWidget.value != widget.value) {
-      setState(() {
-        _textController.text = widget.value ?? '';
-      });
-    }
-
-    super.didUpdateWidget(oldWidget);
-  }
+  // final _textController = TextEditingController();
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
       child: TextField(
         readOnly: true,
-        controller: _textController,
+        controller: widget.textController,
         maxLines: 4,
         minLines: 1,
-        
+
         style: const TextStyle(color: Colors.white, fontSize: 14),
         decoration: const InputDecoration(
           hintText: "Перетащите файл...",
