@@ -20,7 +20,7 @@ class FileReviewReport extends ChatFileMessage {
     this.isSuccess = true,
     this.errorMessage,
     required this.totalDurationSec,
-  }) : super(text: '', role: ChatFileRole.assistant);
+  }) : super(text: decision, role: ChatFileRole.assistant);
 
   /// Геттер для получения только имени файла без папок (например, 'main.dart')
   String get shortName => p.basename(fileName);

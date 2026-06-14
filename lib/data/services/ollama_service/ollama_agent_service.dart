@@ -50,7 +50,8 @@ class OllamaAgentService {
         ];
 
         // Отправляем запрос к локальной Ollama
-        final String? responseContent = await _ollamaChat(messages);
+        final String? responseContent = await _ollamaChatMarkdown(messages);
+        // final String? responseContent = await _ollamaChat(messages);
         print('RESPONSE RAW: $responseContent');
         // ⏱️ Считаем и выводим итоговое время работы в консоль ПОСЛЕ завершения цикла
         stopwatch.stop();
@@ -61,11 +62,21 @@ class OllamaAgentService {
 
         if (responseContent != null && responseContent.isNotEmpty) {
           // Парсим отчет и мгновенно отправляем его наружу в Блок
+          // onReport(
+          //   FileReviewReport.fromJson(
+          //     responseContent,
+          //     file.path,
+          //     totalDurationSec.toInt(),
+          //   ),
+          //   isLast,
+          // );
           onReport(
-            FileReviewReport.fromJson(
-              responseContent,
-              file.path,
-              totalDurationSec.toInt(),
+            FileReviewReport(
+              fileName: fileName,
+              basic: '',
+              problems: [],
+              decision: responseContent,
+              totalDurationSec: totalDurationSec.toInt(),
             ),
             isLast,
           );
@@ -106,6 +117,37 @@ class OllamaAgentService {
         //   "temperature":
         //       0.0, // Убираем случайность для максимальной точности следования структуре
         // },
+        "stream": false,
+      }),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        "Ollama API Error (${response.statusCode}): ${response.body}",
+      );
+    }
+
+    final Map<String, dynamic> data =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final Map<String, dynamic>? message =
+        data["message"] as Map<String, dynamic>?;
+    return message?["content"] as String?;
+  }
+
+  //return markdown
+  Future<String?> _ollamaChatMarkdown(List<ChatMessage> messages) async {
+    final response = await http.post(
+      Uri.parse(ollamaApiUrl),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({
+        "model": modelName,
+        "messages": messages.map((m) => m.toJson()).toList(),
+        
+        // "format": OllamaReportSchemas.review,
+        "options": {
+          "temperature":
+              0.2, // Убираем случайность для максимальной точности следования структуре
+        },
         "stream": false,
       }),
     );
